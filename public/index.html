@@ -3,36 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Todo App</title>
-    <style>
-      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background:#f6f7f9; }
-      .container { max-width: 720px; margin: 40px auto; padding: 24px; background: white; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
-      h1 { margin-top: 0; }
-      input, button { padding: 10px 12px; font-size: 14px; }
-      input { border: 1px solid #d0d7de; border-radius: 8px; width: 100%; box-sizing: border-box; }
-      button { background: #2563eb; color: white; border: 0; border-radius: 8px; cursor: pointer; }
-      button.secondary { background: #e5e7eb; color: #111827; }
-      .row { display: flex; gap: 8px; }
-      .stack { display: grid; gap: 10px; }
-      ul { list-style: none; padding: 0; margin: 0; }
-      li { display:flex; justify-content:space-between; align-items:center; padding: 8px 0; border-bottom: 1px solid #eef2f7; }
-      li:last-child { border-bottom: 0; }
-      .todo { display:flex; gap: 10px; align-items:center; }
-      .todo.done span { text-decoration: line-through; color: #64748b; }
-      .auth { display:flex; gap:12px; }
-      .hidden { display:none; }
-    </style>
+    <title>TODO-FPP</title>
+    <link rel="stylesheet" href="style.css">
   </head>
-  <body>
+  <body style="background-image: url(https://images.pexels.com/photos/3243/pen-calendar-to-do-checklist.jpg); background-size: cover; background-position: center; background-repeat: no-repeat; min-height: 90vh;">
     <div class="container">
-      <h1>Todo</h1>
+      <h1>Welcome!</h1>
       <div id="auth" class="stack">
         <div class="auth">
-          <input id="email" placeholder="email" />
+          <input type="email" id="email" placeholder="email" />
           <input id="password" type="password" placeholder="password" />
         </div>
         <div class="row">
-          <button id="register">Register</button>
+          <button id="register">Register New User</button>
           <button id="login" class="secondary">Login</button>
         </div>
       </div>
@@ -44,128 +27,13 @@
         </div>
         <div class="row">
           <input id="newTodo" placeholder="New todo" />
-          <button id="addTodo">Add</button>
+          <button id="addTodo">Add Task</button>
         </div>
         <ul id="list"></ul>
       </div>
     </div>
-
-    <script>
-      const apiBase = '';
-      const authEl = document.getElementById('auth');
-      const appEl = document.getElementById('app');
-      const emailEl = document.getElementById('email');
-      const passwordEl = document.getElementById('password');
-      const registerBtn = document.getElementById('register');
-      const loginBtn = document.getElementById('login');
-      const logoutBtn = document.getElementById('logout');
-      const userLabel = document.getElementById('userLabel');
-      const newTodoEl = document.getElementById('newTodo');
-      const addTodoBtn = document.getElementById('addTodo');
-      const listEl = document.getElementById('list');
-
-      function getToken() { return localStorage.getItem('token'); }
-      function setToken(t) { localStorage.setItem('token', t); }
-      function clearToken() { localStorage.removeItem('token'); }
-
-      function setAuthed(email) {
-        authEl.classList.add('hidden');
-        appEl.classList.remove('hidden');
-        userLabel.textContent = email;
-        loadTodos();
-      }
-      function setLoggedOut() {
-        appEl.classList.add('hidden');
-        authEl.classList.remove('hidden');
-        listEl.innerHTML = '';
-      }
-
-      async function api(path, options = {}) {
-        const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-        const token = getToken();
-        if (token) headers['Authorization'] = 'Bearer ' + token;
-        const res = await fetch(apiBase + path, { ...options, headers });
-        if (!res.ok) throw new Error((await res.json()).message || 'Request failed');
-        return res.json();
-      }
-
-      registerBtn.onclick = async () => {
-        try {
-          const email = emailEl.value.trim();
-          const password = passwordEl.value;
-          await api('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) });
-          const { token } = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
-          setToken(token);
-          setAuthed(email);
-        } catch (e) { alert(e.message); }
-      };
-      loginBtn.onclick = async () => {
-        try {
-          const email = emailEl.value.trim();
-          const password = passwordEl.value;
-          const { token, user } = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
-          setToken(token);
-          setAuthed(user.email);
-        } catch (e) { alert(e.message); }
-      };
-      logoutBtn.onclick = () => { clearToken(); setLoggedOut(); };
-
-      async function loadTodos() {
-        try {
-          const todos = await api('/api/todos');
-          listEl.innerHTML = '';
-          todos.forEach(t => addTodoRow(t));
-        } catch (e) { if (e.message.includes('token')) setLoggedOut(); }
-      }
-      function addTodoRow(t) {
-        const li = document.createElement('li');
-        li.dataset.id = t._id;
-        li.className = 'todo' + (t.completed ? ' done' : '');
-        const left = document.createElement('div');
-        left.className = 'todo' + (t.completed ? ' done' : '');
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.checked = t.completed;
-        cb.onchange = async () => {
-          const updated = await api('/api/todos/' + t._id, { method: 'PATCH', body: JSON.stringify({ completed: cb.checked }) });
-          li.className = 'todo' + (updated.completed ? ' done' : '');
-        };
-        const span = document.createElement('span');
-        span.textContent = t.title;
-        left.appendChild(cb);
-        left.appendChild(span);
-        const del = document.createElement('button');
-        del.textContent = 'Delete';
-        del.className = 'secondary';
-        del.onclick = async () => {
-          await api('/api/todos/' + t._id, { method: 'DELETE' });
-          li.remove();
-        };
-        li.appendChild(left);
-        li.appendChild(del);
-        listEl.appendChild(li);
-      }
-      addTodoBtn.onclick = async () => {
-        const title = newTodoEl.value.trim();
-        if (!title) return;
-        const todo = await api('/api/todos', { method: 'POST', body: JSON.stringify({ title }) });
-        newTodoEl.value = '';
-        addTodoRow(todo);
-      };
-
-      // If already logged in
-      (async function init(){
-        const token = getToken();
-        if (!token) return;
-        try {
-          const me = await api('/api/todos');
-          setAuthed('Signed in');
-          listEl.innerHTML = '';
-          me.forEach(t => addTodoRow(t));
-        } catch (e) { clearToken(); }
-      })();
-    </script>
   </body>
+  <script src="script.js"></script>
   </html>
 
 
