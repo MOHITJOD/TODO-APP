@@ -2,14 +2,17 @@ const apiBase = "";
 const authEl = document.getElementById("auth");
 const appEl = document.getElementById("app");
 const emailEl = document.getElementById("email");
+const usernameEl = document.getElementById("username");
 const passwordEl = document.getElementById("password");
-const registerBtn = document.getElementById("register");
-const loginBtn = document.getElementById("login");
+const modeLoginBtn = document.getElementById("modeLogin");
+const modeRegisterBtn = document.getElementById("modeRegister");
+const submitAuthBtn = document.getElementById("submitAuth");
 const logoutBtn = document.getElementById("logout");
 const userLabel = document.getElementById("userLabel");
 const newTodoEl = document.getElementById("newTodo");
 const addTodoBtn = document.getElementById("addTodo");
 const listEl = document.getElementById("list");
+// No toggle controls; both buttons visible
 
 function getToken() {
   return localStorage.getItem("token");
@@ -21,16 +24,38 @@ function clearToken() {
   localStorage.removeItem("token");
 }
 
-function setAuthed(email) {
+function setAuthed(nameToShow) {
   authEl.classList.add("hidden");
   appEl.classList.remove("hidden");
-  userLabel.textContent = email;
+  userLabel.textContent = nameToShow;
   loadTodos();
 }
 function setLoggedOut() {
   appEl.classList.add("hidden");
   authEl.classList.remove("hidden");
   listEl.innerHTML = "";
+}
+
+// Auth mode state and UI
+let authMode = 'login';
+function updateAuthUI() {
+  const isRegister = authMode === 'register';
+  if (isRegister) {
+    usernameEl.classList.remove("hidden");
+    submitAuthBtn.textContent = "Register";
+    modeRegisterBtn.classList.remove('secondary');
+    modeLoginBtn.classList.add('secondary');
+  } else {
+    usernameEl.classList.add("hidden");
+    submitAuthBtn.textContent = "Login";
+    modeLoginBtn.classList.remove('secondary');
+    modeRegisterBtn.classList.add('secondary');
+  }
+}
+if (modeLoginBtn && modeRegisterBtn && submitAuthBtn) {
+  modeLoginBtn.onclick = () => { authMode = 'login'; updateAuthUI(); };
+  modeRegisterBtn.onclick = () => { authMode = 'register'; updateAuthUI(); };
+  updateAuthUI();
 }
 
 async function api(path, options = {}) {
@@ -45,38 +70,38 @@ async function api(path, options = {}) {
   return res.json();
 }
 
-registerBtn.onclick = async () => {
-  try {
-    const email = emailEl.value.trim();
-    const password = passwordEl.value;
-    await api("/api/auth/register", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
-    const { token } = await api("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
-    setToken(token);
-    setAuthed(email);
-  } catch (e) {
-    alert(e.message);
-  }
-};
-loginBtn.onclick = async () => {
-  try {
-    const email = emailEl.value.trim();
-    const password = passwordEl.value;
-    const { token, user } = await api("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
-    setToken(token);
-    setAuthed(user.email);
-  } catch (e) {
-    alert(e.message);
-  }
-};
+if (submitAuthBtn) {
+  submitAuthBtn.onclick = async () => {
+    try {
+      const email = emailEl.value.trim();
+      const password = passwordEl.value;
+      if (authMode === 'register') {
+        const username = usernameEl.value.trim();
+        await api("/api/auth/register", {
+          method: "POST",
+          body: JSON.stringify({ email, password, username }),
+        });
+        const { token, user } = await api("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        });
+        setToken(token);
+        localStorage.setItem("username", user.username || username);
+        setAuthed(user.username || username);
+      } else {
+        const { token, user } = await api("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        });
+        setToken(token);
+        localStorage.setItem("username", user.username || user.email);
+        setAuthed(user.username || user.email);
+      }
+    } catch (e) {
+      alert(e.message);
+    }
+  };
+}
 logoutBtn.onclick = () => {
   clearToken();
   setLoggedOut();
@@ -92,35 +117,43 @@ async function loadTodos() {
   }
 }
 function addTodoRow(t) {
-  const li = document.createElement("li");
-  li.dataset.id = t._id;
-  li.className = "todo" + (t.completed ? " done" : "");
-  const left = document.createElement("div");
-  left.className = "todo" + (t.completed ? " done" : "");
-  const cb = document.createElement("input");
-  cb.type = "checkbox";
-  cb.checked = t.completed;
-  cb.onchange = async () => {
+  const card = document.createElement("div");
+  card.dataset.id = t._id;
+  card.className = "card" + (t.completed ? " done" : "");
+
+  const titleEl = document.createElement("div");
+  titleEl.className = "title";
+  titleEl.textContent = t.title;
+
+  const actions = document.createElement("div");
+  actions.className = "actions";
+
+  const toggleBtn = document.createElement("button");
+  toggleBtn.textContent = t.completed ? "Mark as Undone" : "Mark as Done";
+  toggleBtn.className = "secondary";
+  toggleBtn.onclick = async () => {
     const updated = await api("/api/todos/" + t._id, {
       method: "PATCH",
-      body: JSON.stringify({ completed: cb.checked }),
+      body: JSON.stringify({ completed: !t.completed }),
     });
-    li.className = "todo" + (updated.completed ? " done" : "");
+    t.completed = updated.completed;
+    card.className = "card" + (updated.completed ? " done" : "");
+    toggleBtn.textContent = updated.completed ? "Mark as Undone" : "Mark as Done";
   };
-  const span = document.createElement("span");
-  span.textContent = t.title;
-  left.appendChild(cb);
-  left.appendChild(span);
+
   const del = document.createElement("button");
   del.textContent = "Delete";
   del.className = "secondary";
   del.onclick = async () => {
     await api("/api/todos/" + t._id, { method: "DELETE" });
-    li.remove();
+    card.remove();
   };
-  li.appendChild(left);
-  li.appendChild(del);
-  listEl.appendChild(li);
+
+  actions.appendChild(toggleBtn);
+  actions.appendChild(del);
+  card.appendChild(titleEl);
+  card.appendChild(actions);
+  listEl.appendChild(card);
 }
 addTodoBtn.onclick = async () => {
   const title = newTodoEl.value.trim();
@@ -139,10 +172,13 @@ addTodoBtn.onclick = async () => {
   if (!token) return;
   try {
     const me = await api("/api/todos");
-    setAuthed("signed in");
+    const storedName = localStorage.getItem("username");
+    setAuthed(storedName || "signed in");
     listEl.innerHTML = "";
     me.forEach((t) => addTodoRow(t));
   } catch (e) {
     clearToken();
   }
 })();
+
+// No hover interactions for auth mode; click-only handled above

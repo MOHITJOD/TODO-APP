@@ -37,6 +37,14 @@ button {
 button.secondary {
   background: #e5e7eb;
   color: #111827;
+  display: inline;
+  /* margin-left: 35.5rem; */
+}
+#logout{
+      background: #e5e7eb;
+      color: #111827;
+      display: inline;
+      margin-left: 35.5rem;
 }
 .row {
   display: flex;
@@ -46,20 +54,33 @@ button.secondary {
   display: grid;
   gap: 10px;
 }
-ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+/* Cards layout */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
 }
-li {
+.card {
+  background: #ffffff;
+  border: 1px solid #eef2f7;
+  border-radius: 10px;
+  padding: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.04);
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px solid #eef2f7;
+  flex-direction: column;
+  gap: 10px;
 }
-li:last-child {
-  border-bottom: 0;
+.card .title {
+  font-weight: 600;
+}
+.card.done .title {
+  text-decoration: line-through;
+  color: #64748b;
+}
+.card .actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
 }
 .todo {
   display: flex;
@@ -76,4 +97,10 @@ li:last-child {
 }
 .hidden {
   display: none;
+}
+
+#logoimg{
+      height: 10rem;
+      width: 10rem;
+
 }
