@@ -12,6 +12,7 @@ const userLabel = document.getElementById("userLabel");
 const newTodoEl = document.getElementById("newTodo");
 const addTodoBtn = document.getElementById("addTodo");
 const listEl = document.getElementById("list");
+const todoContainer = document.getElementById("todo");
 // No toggle controls; both buttons visible
 
 function getToken() {
@@ -27,6 +28,7 @@ function clearToken() {
 function setAuthed(nameToShow) {
   authEl.classList.add("hidden");
   appEl.classList.remove("hidden");
+  if (todoContainer) todoContainer.classList.remove("hidden");
   userLabel.textContent = nameToShow;
   loadTodos();
 }
@@ -34,6 +36,7 @@ function setLoggedOut() {
   appEl.classList.add("hidden");
   authEl.classList.remove("hidden");
   listEl.innerHTML = "";
+  if (todoContainer) todoContainer.classList.add("hidden");
 }
 
 // Auth mode state and UI
@@ -125,8 +128,92 @@ function addTodoRow(t) {
   titleEl.className = "title";
   titleEl.textContent = t.title;
 
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  try {
+    const created = t.createdAt ? new Date(t.createdAt) : null;
+    const updated = t.updatedAt ? new Date(t.updatedAt) : null;
+    const createdStr = created ? created.toLocaleString() : "";
+    const updatedStr = updated ? updated.toLocaleString() : "";
+    meta.textContent = updatedStr && updatedStr !== createdStr
+      ? `Created: ${createdStr} · Updated: ${updatedStr}`
+      : `Created: ${createdStr}`;
+  } catch (_) {
+    meta.textContent = "";
+  }
+
   const actions = document.createElement("div");
   actions.className = "actions";
+
+  // Edit button and inline editor
+  const editBtn = document.createElement("button");
+  editBtn.textContent = "Edit";
+  editBtn.className = "secondary";
+
+  let isEditing = false;
+  let editorWrap = null;
+  function buildMetaText(fromTodo) {
+    try {
+      const created = fromTodo.createdAt ? new Date(fromTodo.createdAt) : null;
+      const updated = fromTodo.updatedAt ? new Date(fromTodo.updatedAt) : null;
+      const createdStr = created ? created.toLocaleString() : "";
+      const updatedStr = updated ? updated.toLocaleString() : "";
+      return updatedStr && updatedStr !== createdStr
+        ? `Created: ${createdStr} · Updated: ${updatedStr}`
+        : `Created: ${createdStr}`;
+    } catch (_) {
+      return "";
+    }
+  }
+
+  editBtn.onclick = () => {
+    if (isEditing) return;
+    isEditing = true;
+    titleEl.style.display = "none";
+
+    editorWrap = document.createElement("div");
+    editorWrap.className = "editor";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = t.title;
+    input.style.width = "100%";
+
+    const saveBtn = document.createElement("button");
+    saveBtn.textContent = "Save";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.textContent = "Cancel";
+    cancelBtn.className = "secondary";
+
+    const finish = () => {
+      if (editorWrap) editorWrap.remove();
+      titleEl.style.display = "";
+      isEditing = false;
+    };
+
+    saveBtn.onclick = async () => {
+      const newTitle = input.value.trim();
+      if (!newTitle || newTitle === t.title) { finish(); return; }
+      const updated = await api("/api/todos/" + t._id, {
+        method: "PATCH",
+        body: JSON.stringify({ title: newTitle }),
+      });
+      t.title = updated.title;
+      titleEl.textContent = updated.title;
+      meta.textContent = buildMetaText(updated);
+      finish();
+    };
+    cancelBtn.onclick = finish;
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") saveBtn.click();
+      if (e.key === "Escape") cancelBtn.click();
+    });
+
+    editorWrap.appendChild(input);
+    editorWrap.appendChild(saveBtn);
+    editorWrap.appendChild(cancelBtn);
+    card.insertBefore(editorWrap, actions);
+    input.focus();
+  };
 
   const toggleBtn = document.createElement("button");
   toggleBtn.textContent = t.completed ? "Mark as Undone" : "Mark as Done";
@@ -149,9 +236,11 @@ function addTodoRow(t) {
     card.remove();
   };
 
+  actions.appendChild(editBtn);
   actions.appendChild(toggleBtn);
   actions.appendChild(del);
   card.appendChild(titleEl);
+  card.appendChild(meta);
   card.appendChild(actions);
   listEl.appendChild(card);
 }
